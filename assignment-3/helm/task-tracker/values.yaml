@@ -1,0 +1,103 @@
+# Default configuration of the task-tracker chart. Sizing starts small; an
+# environment file in ../environments/ supplies what must differ.
+
+# Environment name. No default on purpose: the chart refuses to render until
+# one is chosen, so nothing can be deployed without saying where it is.
+environment: ""
+
+images:
+  # Every tag is a quoted string: an unquoted 1.0 is a YAML number and would
+  # render as ":1". values.schema.json rejects that, and rejects "latest".
+  frontend:
+    repository: sarojsanyasi/dso202-frontend
+    tag: "1.0"
+  backend:
+    repository: sarojsanyasi/dso202-backend
+    tag: "1.0"
+  database:
+    repository: sarojsanyasi/dso202-db
+    tag: "1.0"
+  operator:
+    repository: dso202/dbbackup-operator
+    tag: "1.0"
+  pullPolicy: IfNotPresent
+
+frontend:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+backend:
+  replicaCount: 1
+  # Exact browser origin allowed by CORS.
+  corsOrigin: "*"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+database:
+  name: taskdb
+  port: 5432
+  # Size of the claim created from volumeClaimTemplates. Kubernetes cannot
+  # change this on an existing StatefulSet, so changing it needs a new install.
+  storage: 1Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 192Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+operator:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+ingress:
+  className: nginx
+  # Hostnames are required: two releases cannot share one host and path.
+  host: ""
+  statusHost: ""
+  # Name of a kubernetes.io/tls Secret created outside the chart. Its private
+  # key must not travel through values, which Helm stores in the release record.
+  tlsSecretName: tasktracker-tls
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    nginx.ingress.kubernetes.io/proxy-body-size: "5m"
+
+quota:
+  hard:
+    requests.cpu: "1"
+    requests.memory: 1Gi
+    limits.cpu: "3"
+    limits.memory: 2Gi
+    pods: "20"
+    persistentvolumeclaims: "2"
+
+limitRange:
+  default:
+    cpu: 500m
+    memory: 512Mi
+  defaultRequest:
+    cpu: 100m
+    memory: 128Mi
+  min:
+    cpu: 50m
+    memory: 64Mi
+  max:
+    cpu: "1"
+    memory: 1Gi

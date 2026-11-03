@@ -1,7 +1,7 @@
 # DSO202: Assignments
 
 Scaling, Orchestration, Monitoring & Observability: a Task Tracker app
-(frontend + backend + PostgreSQL, no application code written by either
+(frontend + backend + PostgreSQL, no application code written by any
 assignment) redeployed against successive units' Kubernetes concepts, on one
 shared local `kind` cluster.
 
@@ -9,6 +9,7 @@ shared local `kind` cluster.
 | --- | --- | --- | --- |
 | [assignment-1/](assignment-1/README.md) | Unit I: namespaces, ConfigMap/Secret, Deployments, PVC, Services, quotas, `kubectl` verification | `dso202-assignment-01` | [Assignment_guide.md](assignment-1/Assignment_guide.md) |
 | [assignment-2/](assignment-2/README.md) | Unit II: StatefulSets, Ingress, RBAC, a custom Operator | `dso202-assignment-02` | [Assignment2_guide.md](assignment-2/Assignment2_guide.md) |
+| [assignment-3/](assignment-3/README.md) | Package and configuration management: Assignment 2 delivered with Kustomize and Helm | `dso202-a3-*` (four) | [Assignment3_guide.md](assignment-3/Assignment3_guide.md) |
 
 Each assignment folder is self-contained (its own manifests, scripts,
 evidence) and can be applied independently; they never share a namespace, so
@@ -43,3 +44,7 @@ bash assignment-2/scripts/deploy.sh
 ```
 
 Tear down: `kind delete cluster --name dso202`.
+
+Assignment 3 uses its own cluster, `dso202-a3`, created by
+`assignment-3/scripts/setup.sh` from the same `kind-cluster.yaml`. Both claim
+the same host ports, so only one cluster built from that file can run at a time.

@@ -1,0 +1,55 @@
+{{- /*
+ingress.yaml - the single external entry point: one host for the app ("/" to
+the frontend, "/api" to the backend) and one host straight to the backend.
+Annotation values are quoted one by one, because an unquoted "true" would
+reach the API server as a boolean and be rejected.
+*/}}
+{{- $host := required "ingress.host must be set" .Values.ingress.host }}
+{{- $statusHost := required "ingress.statusHost must be set" .Values.ingress.statusHost }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: task-tracker
+  labels:
+    {{- include "task-tracker.commonLabels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- range $key, $value := . }}
+    {{ $key }}: {{ $value | quote }}
+    {{- end }}
+  {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  tls:
+    - hosts:
+        - {{ $host }}
+        - {{ $statusHost }}
+      secretName: {{ .Values.ingress.tlsSecretName }}
+  rules:
+    - host: {{ $host }}
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 8080
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 8080
+    - host: {{ $statusHost }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 8080

@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "task-tracker values",
+  "type": "object",
+  "required": ["environment", "images", "frontend", "backend", "database", "operator", "ingress", "quota", "limitRange"],
+  "$defs": {
+    "image": {
+      "type": "object",
+      "required": ["repository", "tag"],
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string", "minLength": 1, "not": { "const": "latest" } }
+      }
+    },
+    "replicas": { "type": "integer", "minimum": 1, "maximum": 5 }
+  },
+  "properties": {
+    "environment": { "enum": ["", "dev", "prod"] },
+    "images": {
+      "type": "object",
+      "required": ["frontend", "backend", "database", "operator", "pullPolicy"],
+      "properties": {
+        "frontend": { "$ref": "#/$defs/image" },
+        "backend": { "$ref": "#/$defs/image" },
+        "database": { "$ref": "#/$defs/image" },
+        "operator": { "$ref": "#/$defs/image" },
+        "pullPolicy": { "enum": ["Always", "IfNotPresent", "Never"] }
+      }
+    },
+    "frontend": {
+      "type": "object",
+      "required": ["replicaCount", "resources"],
+      "properties": {
+        "replicaCount": { "$ref": "#/$defs/replicas" },
+        "resources": { "type": "object" }
+      }
+    },
+    "backend": {
+      "type": "object",
+      "required": ["replicaCount", "corsOrigin", "resources"],
+      "properties": {
+        "replicaCount": { "$ref": "#/$defs/replicas" },
+        "corsOrigin": { "type": "string", "minLength": 1 },
+        "resources": { "type": "object" }
+      }
+    },
+    "database": {
+      "type": "object",
+      "required": ["name", "port", "storage", "resources"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "storage": { "type": "string", "pattern": "^[0-9]+(Mi|Gi)$" },
+        "resources": { "type": "object" }
+      }
+    },
+    "operator": { "type": "object", "required": ["resources"] },
+    "ingress": {
+      "type": "object",
+      "required": ["className", "host", "statusHost", "tlsSecretName", "annotations"],
+      "properties": {
+        "className": { "type": "string", "minLength": 1 },
+        "host": { "type": "string" },
+        "statusHost": { "type": "string" },
+        "tlsSecretName": { "type": "string", "minLength": 1 },
+        "annotations": { "type": "object", "additionalProperties": { "type": "string" } }
+      }
+    },
+    "quota": { "type": "object", "required": ["hard"] },
+    "limitRange": { "type": "object" }
+  }
+}

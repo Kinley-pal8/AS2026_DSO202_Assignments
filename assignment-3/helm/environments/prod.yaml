@@ -1,0 +1,35 @@
+# prod: overrides for the production release. Applied alone on top of the
+# chart defaults, never layered with dev.yaml.
+environment: prod
+
+frontend:
+  replicaCount: 2
+
+backend:
+  replicaCount: 2
+  corsOrigin: https://tasktracker-helm-prod.dso202.local:8443
+  resources:
+    requests:
+      cpu: 200m
+      memory: 192Mi
+    limits:
+      cpu: 800m
+      memory: 384Mi
+
+database:
+  storage: 2Gi
+
+ingress:
+  host: tasktracker-helm-prod.dso202.local
+  statusHost: status-helm-prod.dso202.local
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+
+# Sized for prod's replicas plus one surge Pod per Deployment during a rolling
+# update and a backup Job. The default 2Gi limit would make the quota refuse surge Pods.
+quota:
+  hard:
+    requests.cpu: "2"
+    requests.memory: 2Gi
+    limits.cpu: "6"
+    limits.memory: 4Gi

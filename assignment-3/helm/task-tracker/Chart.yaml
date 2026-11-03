@@ -1,0 +1,12 @@
+apiVersion: v2
+name: task-tracker
+description: Three-tier Task Tracker with a DbBackup Operator (DSO202 Assignment 3)
+type: application
+version: 0.1.0
+appVersion: "1.0"            # quoted: unquoted YAML would read this as the number 1
+kubeVersion: ">=1.30.0-0"
+keywords:
+  - dso202
+  - task-tracker
+maintainers:
+  - name: Kinley-pal8

@@ -1,0 +1,11 @@
+# Not part of base/kustomization.yaml: each overlay imports this directory
+# through its own cluster-rbac/ kustomization, which adds an environment
+# namePrefix. ClusterRoles have no namespace, so without that prefix the dev
+# and prod overlays would own the SAME objects, and deleting one environment
+# would remove the other's permissions. Scoping the prefix to this directory
+# keeps Service names (db, backend) unchanged, which the app depends on.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - cluster-rbac.yaml

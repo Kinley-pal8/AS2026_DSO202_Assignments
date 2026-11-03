@@ -1,0 +1,76 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: node-reader
+  labels:
+    app: task-tracker
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: viewer-node-reader
+  labels:
+    app: task-tracker
+subjects:
+  - kind: ServiceAccount
+    name: viewer
+    namespace: default   # replaced by the overlay's own namespace transformer
+roleRef:
+  kind: ClusterRole
+  name: node-reader
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: view-pods
+  labels:
+    app: task-tracker
+    rbac.dso202.io/aggregate-to-monitoring: "true"
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: view-quota
+  labels:
+    app: task-tracker
+    rbac.dso202.io/aggregate-to-monitoring: "true"
+rules:
+  - apiGroups: [""]
+    resources: ["resourcequotas", "limitranges"]
+    verbs: ["get", "list", "watch"]
+---
+# `rules` is omitted, not `rules: []`: the API server's aggregation controller
+# owns that field, and a tool that also declares it would fight the controller.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: monitoring-aggregate
+  labels:
+    app: task-tracker
+aggregationRule:
+  clusterRoleSelectors:
+    - matchLabels:
+        rbac.dso202.io/aggregate-to-monitoring: "true"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: viewer-monitoring-aggregate
+  labels:
+    app: task-tracker
+subjects:
+  - kind: ServiceAccount
+    name: viewer
+roleRef:
+  kind: ClusterRole
+  name: monitoring-aggregate
+  apiGroup: rbac.authorization.k8s.io

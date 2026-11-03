@@ -1,0 +1,492 @@
+
+============================================================
+CLEAN SLATE
+============================================================
+all four stacks removed
+
+============================================================
+CONTEXT
+============================================================
+$ kubectl config current-context
+kind-dso202-a3
+
+$ helm version --short
+v4.3.1+gc0d08d0
+
+$ kubectl version --client
+Client Version: v1.36.3
+Kustomize Version: v5.8.1
+
+$ kubectl get nodes
+NAME                      STATUS   ROLES           AGE   VERSION
+dso202-a3-control-plane   Ready    control-plane   10m   v1.36.1
+
+
+============================================================
+1. OFFLINE VALIDATION (no cluster needed)
+============================================================
+== kustomize: dev
+ok
+== helm: dev
+1 chart(s) linted, 0 chart(s) failed
+ok
+== kustomize: prod
+ok
+== helm: prod
+1 chart(s) linted, 0 chart(s) failed
+ok
+== constraints on rendered output
+ok: all images pinned, no NodePort or LoadBalancer
+
+============================================================
+2. HELM VALIDATION: each check catches a different mistake
+============================================================
+# no environment file: required stops rendering with the chart's own message
+Error: execution error at (task-tracker/templates/tests/test-connection.yaml:12:8): environment must be set (dev or prod): pass -f environments/<env>.yaml
+
+# helm lint on the same chart only warns, and exits 0
+1 chart(s) linted, 0 chart(s) failed
+exit code: 0
+
+# an unquoted tag is a YAML number: the schema stops ':1' reaching the cluster
+Error: values don't meet the specifications of the schema(s) in the following chart(s):
+task-tracker:
+- at '/images/backend/tag': got number, want string
+
+# the latest tag and other out-of-range values, all reported at once
+Error: values don't meet the specifications of the schema(s) in the following chart(s):
+task-tracker:
+- at '/images/backend/tag': 'not' failed
+- at '/backend/replicaCount': minimum: got 0, want 1
+- at '/environment': value must be one of '', 'dev', 'prod'
+
+# layering env files is not switching: this render says environment=dev but keeps prod's sizing
+        app.kubernetes.io/environment: "dev"
+    app.kubernetes.io/environment: "dev"
+              cpu: 800m
+  replicas: 2
+
+# a misspelled Kubernetes field passes lint and render; only the API server rejects it
+1 chart(s) linted, 0 chart(s) failed
+helm template: rendered without error
+Error from server (BadRequest): error when creating "/tmp/tmp.exqcm4nlaT/broken.yaml": Deployment in version "v1" cannot
+
+# the unbroken render passes the same server-side check
+24
+
+============================================================
+3. KUSTOMIZE: base + thin overlays
+============================================================
+# rendered object counts
+dev: 28
+prod: 28
+
+# what prod changes relative to dev (the overlay IS this diff)
+<     limits.cpu: "3"
+<     limits.memory: 2Gi
+>     limits.cpu: "6"
+>     limits.memory: 4Gi
+<     requests.cpu: "1"
+<     requests.memory: 1Gi
+>     requests.cpu: "2"
+>     requests.memory: 2Gi
+<   CORS_ORIGIN: '*'
+>   CORS_ORIGIN: https://tasktracker-kz-ENV.dso202.local:8443
+<   name: task-tracker-app-config-hgtd8fk7m6
+>   name: task-tracker-app-config-c98d4256bk
+<   replicas: 1
+>   replicas: 2
+<               name: task-tracker-app-config-hgtd8fk7m6
+>               name: task-tracker-app-config-c98d4256bk
+<               name: task-tracker-app-config-hgtd8fk7m6
+>               name: task-tracker-app-config-c98d4256bk
+<             cpu: 500m
+<             memory: 256Mi
+>             cpu: 800m
+>             memory: 384Mi
+<             cpu: 100m
+<             memory: 128Mi
+>             cpu: 200m
+>             memory: 192Mi
+<   replicas: 1
+>   replicas: 2
+<               name: task-tracker-app-config-hgtd8fk7m6
+>               name: task-tracker-app-config-c98d4256bk
+<           storage: 1Gi
+>           storage: 2Gi
+<     nginx.ingress.kubernetes.io/proxy-body-size: 5m
+>     nginx.ingress.kubernetes.io/proxy-body-size: 10m
+
+>> rendered objects:
+28
+>> first deployment: namespace dso202-a3-kz-dev does not exist yet, so there is nothing to diff
+namespace/dso202-a3-kz-dev created
+resourcequota/task-tracker-quota created
+serviceaccount/backend-sa created
+serviceaccount/dbbackup-operator-sa created
+serviceaccount/viewer created
+role.rbac.authorization.k8s.io/dbbackup-operator created
+role.rbac.authorization.k8s.io/namespace-readonly created
+clusterrole.rbac.authorization.k8s.io/dso202-a3-kz-dev-monitoring-aggregate created
+clusterrole.rbac.authorization.k8s.io/dso202-a3-kz-dev-node-reader created
+clusterrole.rbac.authorization.k8s.io/dso202-a3-kz-dev-view-pods created
+clusterrole.rbac.authorization.k8s.io/dso202-a3-kz-dev-view-quota created
+rolebinding.rbac.authorization.k8s.io/dbbackup-operator created
+rolebinding.rbac.authorization.k8s.io/dso202-a3-kz-dev-viewer-monitoring-aggregate created
+rolebinding.rbac.authorization.k8s.io/viewer-namespace-readonly created
+clusterrolebinding.rbac.authorization.k8s.io/dso202-a3-kz-dev-viewer-node-reader created
+configmap/task-tracker-app-config-hgtd8fk7m6 created
+configmap/task-tracker-config created
+secret/task-tracker-secret created
+secret/tasktracker-tls-m2hm7gg69d created
+service/backend created
+service/db created
+service/frontend created
+limitrange/task-tracker-limits created
+deployment.apps/backend created
+deployment.apps/dbbackup-operator created
+deployment.apps/frontend created
+statefulset.apps/db created
+ingress.networking.k8s.io/task-tracker created
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+Waiting for deployment "backend" rollout to finish: 0 of 1 updated replicas are available...
+deployment "backend" successfully rolled out
+deployment "frontend" successfully rolled out
+deployment "dbbackup-operator" successfully rolled out
+>> rendered objects:
+28
+>> first deployment: namespace dso202-a3-kz-prod does not exist yet, so there is nothing to diff
+namespace/dso202-a3-kz-prod created
+resourcequota/task-tracker-quota created
+serviceaccount/backend-sa created
+serviceaccount/dbbackup-operator-sa created
+serviceaccount/viewer created
+role.rbac.authorization.k8s.io/dbbackup-operator created
+role.rbac.authorization.k8s.io/namespace-readonly created
+clusterrole.rbac.authorization.k8s.io/dso202-a3-kz-prod-monitoring-aggregate created
+clusterrole.rbac.authorization.k8s.io/dso202-a3-kz-prod-node-reader created
+clusterrole.rbac.authorization.k8s.io/dso202-a3-kz-prod-view-pods created
+clusterrole.rbac.authorization.k8s.io/dso202-a3-kz-prod-view-quota created
+rolebinding.rbac.authorization.k8s.io/dbbackup-operator created
+rolebinding.rbac.authorization.k8s.io/dso202-a3-kz-prod-viewer-monitoring-aggregate created
+rolebinding.rbac.authorization.k8s.io/viewer-namespace-readonly created
+clusterrolebinding.rbac.authorization.k8s.io/dso202-a3-kz-prod-viewer-node-reader created
+configmap/task-tracker-app-config-c98d4256bk created
+configmap/task-tracker-config created
+secret/task-tracker-secret created
+secret/tasktracker-tls-m2hm7gg69d created
+service/backend created
+service/db created
+service/frontend created
+limitrange/task-tracker-limits created
+deployment.apps/backend created
+deployment.apps/dbbackup-operator created
+deployment.apps/frontend created
+statefulset.apps/db created
+ingress.networking.k8s.io/task-tracker created
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+Waiting for deployment "backend" rollout to finish: 0 of 2 updated replicas are available...
+Waiting for deployment "backend" rollout to finish: 1 of 2 updated replicas are available...
+deployment "backend" successfully rolled out
+deployment "frontend" successfully rolled out
+deployment "dbbackup-operator" successfully rolled out
+$ kubectl get pods,pvc,ingress -n dso202-a3-kz-prod -L tier
+NAME                                    READY   STATUS    RESTARTS   AGE   TIER
+pod/backend-5cfd598fdc-fjzcx            1/1     Running   0          16s   backend
+pod/backend-5cfd598fdc-k9572            1/1     Running   0          16s   backend
+pod/db-0                                1/1     Running   0          16s   database
+pod/dbbackup-operator-79556bf45-dj85p   1/1     Running   0          16s   operator
+pod/frontend-6574c96949-jfbb2           1/1     Running   0          16s   frontend
+pod/frontend-6574c96949-w9s4b           1/1     Running   0          16s   frontend
+
+NAME                                 STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE   TIER
+persistentvolumeclaim/db-data-db-0   Bound    pvc-142ee682-8ee9-4223-ac6e-77924d839beb   2Gi        RWO            standard       <unset>                 16s   database
+
+NAME                                     CLASS   HOSTS                                                          ADDRESS   PORTS     AGE   TIER
+ingress.networking.k8s.io/task-tracker   nginx   tasktracker-kz-prod.dso202.local,status-kz-prod.dso202.local             80, 443   16s   
+
+
+============================================================
+4. HELM: install both releases
+============================================================
+namespace/dso202-a3-helm-dev created
+secret/task-tracker-secret created
+secret/tasktracker-tls created
+Release "task-tracker-dev" does not exist. Installing it now.
+NAME: task-tracker-dev
+LAST DEPLOYED: Wed Nov  4 03:50:13 2026
+NAMESPACE: dso202-a3-helm-dev
+STATUS: deployed
+REVISION: 1
+DESCRIPTION: Install complete
+NOTES:
+Release task-tracker-dev (revision 1) in namespace dso202-a3-helm-dev.
+Environment: dev, backend replicas: 1, frontend replicas: 1
+namespace/dso202-a3-helm-prod created
+secret/task-tracker-secret created
+secret/tasktracker-tls created
+Release "task-tracker-prod" does not exist. Installing it now.
+NAME: task-tracker-prod
+LAST DEPLOYED: Wed Nov  4 03:50:30 2026
+NAMESPACE: dso202-a3-helm-prod
+STATUS: deployed
+REVISION: 1
+DESCRIPTION: Install complete
+NOTES:
+Release task-tracker-prod (revision 1) in namespace dso202-a3-helm-prod.
+Environment: prod, backend replicas: 2, frontend replicas: 2
+$ helm list -A
+NAME             	NAMESPACE          	REVISION	UPDATED                                	STATUS  	CHART             	APP VERSION
+task-tracker-dev 	dso202-a3-helm-dev 	1       	2026-11-04 03:50:13.882786087 +0600 +06	deployed	task-tracker-0.1.0	1.0        
+task-tracker-prod	dso202-a3-helm-prod	1       	2026-11-04 03:50:30.775180709 +0600 +06	deployed	task-tracker-0.1.0	1.0        
+
+$ kubectl get pods,pvc,ingress -n dso202-a3-helm-prod -L tier
+NAME                                     READY   STATUS    RESTARTS   AGE   TIER
+pod/backend-75fbdffb9c-cvjtq             1/1     Running   0          16s   backend
+pod/backend-75fbdffb9c-kkzhx             1/1     Running   0          16s   backend
+pod/db-0                                 1/1     Running   0          16s   database
+pod/dbbackup-operator-7b5486c95c-sh6hk   1/1     Running   0          16s   operator
+pod/frontend-85f44d664b-9xw96            1/1     Running   0          16s   frontend
+pod/frontend-85f44d664b-znbfn            1/1     Running   0          16s   frontend
+
+NAME                                 STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE   TIER
+persistentvolumeclaim/db-data-db-0   Bound    pvc-8c494e5d-3ba0-442b-9793-b6b19c5003d6   2Gi        RWO            standard       <unset>                 16s   database
+
+NAME                                     CLASS   HOSTS                                                              ADDRESS   PORTS     AGE   TIER
+ingress.networking.k8s.io/task-tracker   nginx   tasktracker-helm-prod.dso202.local,status-helm-prod.dso202.local             80, 443   16s   
+
+$ helm test task-tracker-prod -n dso202-a3-helm-prod --timeout 2m
+NAME: task-tracker-prod
+LAST DEPLOYED: Wed Nov  4 03:50:30 2026
+NAMESPACE: dso202-a3-helm-prod
+STATUS: deployed
+REVISION: 1
+DESCRIPTION: Install complete
+TEST SUITE:     task-tracker-prod-test-connection
+Last Started:   Wed Nov  4 03:50:47 2026
+Last Completed: Wed Nov  4 03:50:51 2026
+Phase:          Succeeded
+
+frontend and backend reachable, database connected
+{"status":"ok","db":"connected"}
+============================================================
+5. ASSIGNMENT 2 BEHAVIOUR PRESERVED: kz-dev
+============================================================
+# StatefulSet: the replacement Pod keeps the name db-0
+pod "db-0" deleted from dso202-a3-kz-dev namespace
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+Waiting for deployment "backend" rollout to finish: 0 of 1 updated replicas are available...
+deployment "backend" successfully rolled out
+db-0   1/1   Running   0     11s
+db-data-db-0   Bound   pvc-9435f197-e5fc-436e-a600-afb8ad2ef621   1Gi   RWO   standard   <unset>   84s
+# Ingress: path routing, second virtual host, TLS
+/         -> <title>Field Log — Task Tracker
+/api      -> [{"id":1,"title":"Set up kind cluster","description":"Bring up the loc
+2nd host  -> {"status":"ok","db":"connected"}
+TLS       -> subject: CN=*.dso202.local
+# RBAC: real allow/deny through token-only kubeconfigs
+backend-sa get pods:   Error from server (Forbidden): pods is forbidden: User "system:service
+viewer get pods:       4 pods listed (Role)
+viewer get nodes:      1 nodes listed (ClusterRole)
+viewer get quota:      task-tracker-quota   persisten (aggregated ClusterRole)
+viewer get secret:     Error from server (Forbidden): secrets "task-tracker-secret" is forbid
+# Operator: a DbBackup reconciles to a real pg_dump Job
+dbbackup.dso202.io/demo-backup created
+phase=Succeeded job=dbbackup-demo-backup-m5t72
+BACKUP_OK: 102 lines dumped from db
+
+============================================================
+5. ASSIGNMENT 2 BEHAVIOUR PRESERVED: kz-prod
+============================================================
+# StatefulSet: the replacement Pod keeps the name db-0
+pod "db-0" deleted from dso202-a3-kz-prod namespace
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+Waiting for deployment "backend" rollout to finish: 0 of 2 updated replicas are available...
+Waiting for deployment "backend" rollout to finish: 1 of 2 updated replicas are available...
+deployment "backend" successfully rolled out
+db-0   1/1   Running   0     6s
+db-data-db-0   Bound   pvc-142ee682-8ee9-4223-ac6e-77924d839beb   2Gi   RWO   standard   <unset>   79s
+# Ingress: path routing, second virtual host, TLS
+/         -> <title>Field Log — Task Tracker
+/api      -> [{"id":1,"title":"Set up kind cluster","description":"Bring up the loc
+2nd host  -> {"status":"ok","db":"connected"}
+TLS       -> subject: CN=*.dso202.local
+# RBAC: real allow/deny through token-only kubeconfigs
+backend-sa get pods:   Error from server (Forbidden): pods is forbidden: User "system:service
+viewer get pods:       6 pods listed (Role)
+viewer get nodes:      1 nodes listed (ClusterRole)
+viewer get quota:      task-tracker-quota   persisten (aggregated ClusterRole)
+viewer get secret:     Error from server (Forbidden): secrets "task-tracker-secret" is forbid
+# Operator: a DbBackup reconciles to a real pg_dump Job
+dbbackup.dso202.io/demo-backup created
+phase=Succeeded job=dbbackup-demo-backup-wz5sg
+BACKUP_OK: 102 lines dumped from db
+
+============================================================
+5. ASSIGNMENT 2 BEHAVIOUR PRESERVED: helm-dev
+============================================================
+# StatefulSet: the replacement Pod keeps the name db-0
+pod "db-0" deleted from dso202-a3-helm-dev namespace
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+Waiting for deployment "backend" rollout to finish: 0 of 1 updated replicas are available...
+deployment "backend" successfully rolled out
+db-0   1/1   Running   0     11s
+db-data-db-0   Bound   pvc-4f1f0a62-97df-4c20-ba6a-74b10db3d29f   1Gi   RWO   standard   <unset>   80s
+# Ingress: path routing, second virtual host, TLS
+/         -> <title>Field Log — Task Tracker
+/api      -> [{"id":1,"title":"Set up kind cluster","description":"Bring up the loc
+2nd host  -> {"status":"ok","db":"connected"}
+TLS       -> subject: CN=*.dso202.local
+# RBAC: real allow/deny through token-only kubeconfigs
+backend-sa get pods:   Error from server (Forbidden): pods is forbidden: User "system:service
+viewer get pods:       4 pods listed (Role)
+viewer get nodes:      1 nodes listed (ClusterRole)
+viewer get quota:      task-tracker-quota   persisten (aggregated ClusterRole)
+viewer get secret:     Error from server (Forbidden): secrets "task-tracker-secret" is forbid
+# Operator: a DbBackup reconciles to a real pg_dump Job
+dbbackup.dso202.io/demo-backup created
+phase=Succeeded job=dbbackup-demo-backup-wn8fj
+BACKUP_OK: 102 lines dumped from db
+
+============================================================
+5. ASSIGNMENT 2 BEHAVIOUR PRESERVED: helm-prod
+============================================================
+# StatefulSet: the replacement Pod keeps the name db-0
+pod "db-0" deleted from dso202-a3-helm-prod namespace
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+Waiting for deployment "backend" rollout to finish: 0 of 2 updated replicas are available...
+Waiting for deployment "backend" rollout to finish: 1 of 2 updated replicas are available...
+deployment "backend" successfully rolled out
+db-0   1/1   Running   0     11s
+db-data-db-0   Bound   pvc-8c494e5d-3ba0-442b-9793-b6b19c5003d6   2Gi   RWO   standard   <unset>   81s
+# Ingress: path routing, second virtual host, TLS
+/         -> <title>Field Log — Task Tracker
+/api      -> [{"id":1,"title":"Set up kind cluster","description":"Bring up the loc
+2nd host  -> {"status":"ok","db":"connected"}
+TLS       -> subject: CN=*.dso202.local
+# RBAC: real allow/deny through token-only kubeconfigs
+backend-sa get pods:   Error from server (Forbidden): pods is forbidden: User "system:service
+viewer get pods:       7 pods listed (Role)
+viewer get nodes:      1 nodes listed (ClusterRole)
+viewer get quota:      task-tracker-quota   persisten (aggregated ClusterRole)
+viewer get secret:     Error from server (Forbidden): secrets "task-tracker-secret" is forbid
+# Operator: a DbBackup reconciles to a real pg_dump Job
+dbbackup.dso202.io/demo-backup created
+phase=Succeeded job=dbbackup-demo-backup-ns4hz
+BACKUP_OK: 102 lines dumped from db
+
+============================================================
+6. KUSTOMIZE: content -> hash -> reference -> Pod template -> rollout
+============================================================
+before: task-tracker-app-config-hgtd8fk7m6  pod=backend-7d6dcb8668-dlpnj
+$ kubectl diff -k overlays/dev   # one word changed in app.env
++  CORS_ORIGIN: https://example.dso202.local
++              name: task-tracker-app-config-dcbd2mt9bg
++  name: task-tracker-app-config-dcbd2mt9bg
+-              name: task-tracker-app-config-hgtd8fk7m6
+configmap/task-tracker-app-config-dcbd2mt9bg created
+deployment.apps/backend configured
+deployment.apps/frontend configured
+pod/backend-7d6dcb8668-dlpnj condition met
+deployment "backend" successfully rolled out
+after:  task-tracker-app-config-dcbd2mt9bg  pod=backend-86b85f9676-jwqfs
+
+# the old ConfigMap is left behind: kubectl apply never prunes (a rollback target, and litter)
+task-tracker-app-config-dcbd2mt9bg   3     38s
+task-tracker-app-config-hgtd8fk7m6   3     2m58s
+deployment "backend" successfully rolled out
+
+============================================================
+7. HELM: the release lifecycle
+============================================================
+# a value flag without -f restarts from chart defaults, so upgrades are all-or-nothing
+$ helm upgrade task-tracker-prod ./task-tracker -n dso202-a3-helm-prod --set frontend.replicaCount=3
+Error: UPGRADE FAILED: execution error at (task-tracker/templates/tests/test-connection.yaml:12:8): environment must be set (dev or prod): pass -f environments/<env>.yaml
+
+# revision 2: a real config change from the same env file plus one override
+STATUS: deployed
+REVISION: 2
+DESCRIPTION: Upgrade complete
+checksum/config: 049e40abff2eb022... -> 00c26aca7abf0f4c... (ConfigMap changed, so Pods rolled)
+
+# rollback appends a revision that copies revision 1
+$ helm rollback task-tracker-prod 1 -n dso202-a3-helm-prod --wait --timeout 3m
+Rollback was a success! Happy Helming!
+
+$ helm history task-tracker-prod -n dso202-a3-helm-prod
+REVISION	UPDATED                 	STATUS    	CHART             	APP VERSION	DESCRIPTION     
+1       	Wed Nov  4 03:50:30 2026	superseded	task-tracker-0.1.0	1.0        	Install complete
+2       	Wed Nov  4 03:52:40 2026	superseded	task-tracker-0.1.0	1.0        	Upgrade complete
+3       	Wed Nov  4 03:52:53 2026	deployed  	task-tracker-0.1.0	1.0        	Rollback to 1   
+
+CORS_ORIGIN now: https://tasktracker-helm-prod.dso202.local:8443
+
+# the password is not a value, so it is not in the release record either
+$ helm get values task-tracker-prod -n dso202-a3-helm-prod --all | grep -ci password
+0
+decoded release record contains the real password: 0 matches
+
+# drift: a kubectl edit of a field Helm owns surfaces as a conflict at the next upgrade
+deployment.apps/frontend scaled
+level=WARN msg="upgrade failed" name=task-tracker-prod error="conflict occurred while applying object dso202-a3-helm-prod/frontend apps/v1, Kind=Deployment: App
+Error: UPGRADE FAILED: conflict occurred while applying object dso202-a3-helm-prod/frontend apps/v1, Kind=Deployment: Apply failed with 1 conflict: conflict wit
+
+$ helm upgrade ... --force-conflicts
+STATUS: deployed
+REVISION: 5
+frontend replicas back to: 2
+
+# packaging: one versioned, distributable artifact
+Successfully packaged chart and saved it to: /tmp/tmp.exqcm4nlaT/task-tracker-0.1.0.tgz
+appVersion: "1.0"
+name: task-tracker
+version: 0.1.0
+
+============================================================
+8. WHAT REMOVAL LEAVES BEHIND
+============================================================
+# helm uninstall removes the release's objects, but not these:
+$ helm uninstall task-tracker-dev -n dso202-a3-helm-dev
+release "task-tracker-dev" uninstalled
+
+$ kubectl get all,pvc -n dso202-a3-helm-dev
+NAME                                     READY   STATUS        RESTARTS       AGE
+pod/backend-648b49dd99-8j8h9             1/1     Terminating   1 (105s ago)   2m54s
+pod/db-0                                 1/1     Terminating   0              105s
+pod/dbbackup-demo-backup-wn8fj-d7lgm     0/1     Completed     0              91s
+pod/dbbackup-operator-574cbf4579-qnpsz   1/1     Terminating   0              2m54s
+pod/frontend-685b6884d9-wxr4r            1/1     Terminating   0              2m54s
+
+NAME                                   STATUS     COMPLETIONS   DURATION   AGE
+job.batch/dbbackup-demo-backup-wn8fj   Complete   1/1           3s         91s
+
+NAME                                 STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/db-data-db-0   Bound    pvc-4f1f0a62-97df-4c20-ba6a-74b10db3d29f   1Gi        RWO            standard       <unset>                 2m54s
+
+# the Secrets from outside the chart stay too, and the CRD stays for every other release
+task-tracker-secret
+tasktracker-tls
+dbbackups.dso202.io   2026-11-03T21:44:27Z
+
+# deleting one overlay leaves the other environment's cluster-scoped RBAC alone
+namespace "dso202-a3-kz-dev" deleted
+clusterrolebinding.rbac.authorization.k8s.io "dso202-a3-kz-dev-viewer-node-reader" deleted
+$ kubectl get clusterrolebinding -l app=task-tracker
+NAME                                     ROLE                                          AGE
+dso202-a3-helm-prod-viewer-node-reader   ClusterRole/dso202-a3-helm-prod-node-reader   2m52s
+dso202-a3-kz-prod-viewer-node-reader     ClusterRole/dso202-a3-kz-prod-node-reader     3m26s
+
+dbbackups.dso202.io   2026-11-03T21:44:27Z
+Warning: resource 'nodes' is not namespace scoped
+
+kz-prod viewer can still read nodes: yes
+
+============================================================
+DONE
+============================================================

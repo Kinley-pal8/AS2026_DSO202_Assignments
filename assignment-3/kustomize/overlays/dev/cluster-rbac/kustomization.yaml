@@ -1,0 +1,8 @@
+# Prefix only the cluster-scoped objects, so this environment owns its own.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namePrefix: dso202-a3-kz-dev-
+
+resources:
+  - ../../../base/cluster-rbac

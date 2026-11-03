@@ -1,0 +1,12 @@
+# JSON 6902: exact array paths are what this change needs.
+- op: replace
+  path: /spec/tls/0/hosts
+  value:
+    - tasktracker-kz-prod.dso202.local
+    - status-kz-prod.dso202.local
+- op: replace
+  path: /spec/rules/0/host
+  value: tasktracker-kz-prod.dso202.local
+- op: replace
+  path: /spec/rules/1/host
+  value: status-kz-prod.dso202.local

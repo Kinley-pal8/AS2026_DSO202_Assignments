@@ -1,0 +1,8 @@
+# Applied once per cluster, outside every overlay. A CRD belongs to the whole
+# cluster and deleting it deletes every DbBackup in every namespace, so
+# `kubectl delete -k overlays/dev` must not be able to reach it.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - dbbackups.yaml

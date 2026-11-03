@@ -1,0 +1,167 @@
+{{- /*
+rbac.yaml - identities and permissions.
+Cluster-scoped objects go through task-tracker.clusterName so each release
+owns its own. The aggregated ClusterRole omits `rules`: the API server's
+aggregation controller owns that field, and server-side apply would raise a
+conflict on every upgrade if the chart claimed it too.
+*/}}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: backend-sa
+  labels:
+    {{- include "task-tracker.labels" (list . "backend") | nindent 4 }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: viewer
+  labels:
+    {{- include "task-tracker.commonLabels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: namespace-readonly
+  labels:
+    {{- include "task-tracker.commonLabels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "services", "configmaps", "persistentvolumeclaims", "events"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets", "statefulsets"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: viewer-namespace-readonly
+  labels:
+    {{- include "task-tracker.commonLabels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: viewer
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: Role
+  name: namespace-readonly
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "task-tracker.clusterName" (list . "node-reader") }}
+  labels:
+    {{- include "task-tracker.commonLabels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "task-tracker.clusterName" (list . "viewer-node-reader") }}
+  labels:
+    {{- include "task-tracker.commonLabels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: viewer
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: ClusterRole
+  name: {{ include "task-tracker.clusterName" (list . "node-reader") }}
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "task-tracker.clusterName" (list . "view-pods") }}
+  labels:
+    {{- include "task-tracker.commonLabels" . | nindent 4 }}
+    rbac.dso202.io/aggregate-to-monitoring: "true"
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "task-tracker.clusterName" (list . "view-quota") }}
+  labels:
+    {{- include "task-tracker.commonLabels" . | nindent 4 }}
+    rbac.dso202.io/aggregate-to-monitoring: "true"
+rules:
+  - apiGroups: [""]
+    resources: ["resourcequotas", "limitranges"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "task-tracker.clusterName" (list . "monitoring-aggregate") }}
+  labels:
+    {{- include "task-tracker.commonLabels" . | nindent 4 }}
+aggregationRule:
+  clusterRoleSelectors:
+    - matchLabels:
+        rbac.dso202.io/aggregate-to-monitoring: "true"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: viewer-monitoring-aggregate
+  labels:
+    {{- include "task-tracker.commonLabels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: viewer
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: ClusterRole
+  name: {{ include "task-tracker.clusterName" (list . "monitoring-aggregate") }}
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: dbbackup-operator-sa
+  labels:
+    {{- include "task-tracker.labels" (list . "operator") | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: dbbackup-operator
+  labels:
+    {{- include "task-tracker.labels" (list . "operator") | nindent 4 }}
+rules:
+  - apiGroups: ["dso202.io"]
+    resources: ["dbbackups"]
+    verbs: ["get", "list", "watch", "update", "patch"]
+  - apiGroups: ["dso202.io"]
+    resources: ["dbbackups/status"]
+    verbs: ["get", "update", "patch"]
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["get", "list", "watch", "create", "delete"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: dbbackup-operator
+  labels:
+    {{- include "task-tracker.labels" (list . "operator") | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: dbbackup-operator-sa
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: Role
+  name: dbbackup-operator
+  apiGroup: rbac.authorization.k8s.io

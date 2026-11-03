@@ -1,0 +1,20 @@
+{{- /*
+configmap.yaml - non-secret settings for all tiers. The name is fixed because
+the DbBackup Operator reads it by that literal name.
+*/}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: task-tracker-config
+  labels:
+    {{- include "task-tracker.commonLabels" . | nindent 4 }}
+data:
+  DB_HOST: "db"
+  DB_PORT: {{ .Values.database.port | quote }}
+  DB_NAME: {{ .Values.database.name | quote }}
+  POSTGRES_DB: {{ .Values.database.name | quote }}
+  APP_PORT: "8080"
+  CORS_ORIGIN: {{ .Values.backend.corsOrigin | quote }}
+  # Empty: app.js then calls /api/... relative to the page's own origin, which
+  # the Ingress makes same-origin with the backend.
+  BACKEND_URL: ""

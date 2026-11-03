@@ -1,0 +1,7 @@
+# dev: overrides for the development release. Applied alone on top of the
+# chart defaults, never layered with prod.yaml.
+environment: dev
+
+ingress:
+  host: tasktracker-helm-dev.dso202.local
+  statusHost: status-helm-dev.dso202.local

@@ -1,0 +1,31 @@
+# dev: the smallest deployable environment. Only what differs from base.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: dso202-a3-kz-dev
+
+resources:
+  - ../../base
+  - namespace.yaml
+  - cluster-rbac
+
+labels:
+  - pairs:
+      app.kubernetes.io/environment: dev
+    includeSelectors: false
+    includeTemplates: true
+
+secretGenerator:
+  - name: tasktracker-tls
+    type: kubernetes.io/tls
+    files:
+      - tls.crt=tls/tls.crt
+      - tls.key=tls/tls.key
+
+patches:
+  - target:
+      group: networking.k8s.io
+      version: v1
+      kind: Ingress
+      name: task-tracker
+    path: patch-ingress-hosts.yaml

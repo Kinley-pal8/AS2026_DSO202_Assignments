@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dbbackup-operator
+  labels:
+    app: task-tracker
+    tier: operator
+    component: dbbackup-operator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      component: dbbackup-operator
+  template:
+    metadata:
+      labels:
+        app: task-tracker
+        tier: operator
+        component: dbbackup-operator
+    spec:
+      serviceAccountName: dbbackup-operator-sa
+      containers:
+        - name: manager
+          image: dso202/dbbackup-operator:1.0
+          imagePullPolicy: IfNotPresent
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"

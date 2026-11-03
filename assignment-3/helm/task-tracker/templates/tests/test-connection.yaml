@@ -1,0 +1,35 @@
+{{- /*
+tests/test-connection.yaml - run by "helm test". A deployed release only proves
+the API server accepted the objects; this proves the tiers reach each other.
+The script is a block scalar because it contains ": ", which YAML would
+otherwise read as a key-value separator.
+*/}}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ .Release.Name }}-test-connection
+  labels:
+    {{- include "task-tracker.commonLabels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  restartPolicy: Never
+  containers:
+    - name: wget
+      image: busybox:1.37
+      command:
+        - sh
+        - -c
+        - |
+          set -e
+          wget -qO- http://backend:8080/api/status | tee /dev/stderr | grep '"db":"connected"'
+          wget -qO- http://frontend:8080/ | grep -qi '<html'
+          echo "frontend and backend reachable, database connected"
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          cpu: 50m
+          memory: 64Mi

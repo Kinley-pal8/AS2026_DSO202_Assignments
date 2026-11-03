@@ -1,0 +1,29 @@
+{{- /*
+operator.yaml - the DbBackup controller. Its CRD is in crds/, which Helm
+installs before templates and never upgrades or deletes.
+*/}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dbbackup-operator
+  labels:
+    {{- include "task-tracker.labels" (list . "operator") | nindent 4 }}
+    component: dbbackup-operator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "task-tracker.selectorLabels" (list . "operator") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "task-tracker.labels" (list . "operator") | nindent 8 }}
+        component: dbbackup-operator
+    spec:
+      serviceAccountName: dbbackup-operator-sa
+      containers:
+        - name: manager
+          image: "{{ .Values.images.operator.repository }}:{{ .Values.images.operator.tag }}"
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          resources:
+            {{- toYaml .Values.operator.resources | nindent 12 }}

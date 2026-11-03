@@ -1,0 +1,12 @@
+# Sized for prod's replicas PLUS one surge Pod per Deployment during a rolling
+# update and a backup Job. Base's 2Gi limit would make the quota refuse surge Pods.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: task-tracker-quota
+spec:
+  hard:
+    requests.cpu: "2"
+    requests.memory: "2Gi"
+    limits.cpu: "6"
+    limits.memory: "4Gi"

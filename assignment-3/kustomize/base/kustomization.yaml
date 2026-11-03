@@ -1,0 +1,39 @@
+# The shared truth for every environment: what the Task Tracker IS, not where
+# it runs. No namespace, hostname or sizing decision belongs here.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - governance/quota.yaml
+  - rbac/rbac.yaml
+  - database/service.yaml
+  - database/statefulset.yaml
+  - backend/service.yaml
+  - backend/deployment.yaml
+  - frontend/service.yaml
+  - frontend/deployment.yaml
+  - operator/deployment.yaml
+  - ingress/ingress.yaml
+
+configMapGenerator:
+  # Hashed (the default). A content change renames it, which changes the Pod
+  # template of anything referencing it, which triggers a rollout.
+  - name: task-tracker-app-config
+    envs:
+      - config/app.env
+  # Fixed name on purpose: the DbBackup Operator's compiled Go code looks this
+  # ConfigMap up by the literal name "task-tracker-config", and Kustomize can
+  # only rewrite references in YAML. A hash here would break every backup Job.
+  - name: task-tracker-config
+    envs:
+      - config/db.env
+    options:
+      disableNameSuffixHash: true
+
+secretGenerator:
+  # Fixed name for the same reason (the Operator reads "task-tracker-secret").
+  - name: task-tracker-secret
+    envs:
+      - secrets/db-credentials.env
+    options:
+      disableNameSuffixHash: true

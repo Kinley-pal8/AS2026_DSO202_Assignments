@@ -1,0 +1,67 @@
+# prod: more replicas, more resources, more storage, a tighter CORS origin.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: dso202-a3-kz-prod
+
+resources:
+  - ../../base
+  - namespace.yaml
+  - cluster-rbac
+
+labels:
+  - pairs:
+      app.kubernetes.io/environment: prod
+    includeSelectors: false
+    includeTemplates: true
+
+replicas:
+  - name: backend
+    count: 2
+  - name: frontend
+    count: 2
+
+configMapGenerator:
+  - name: task-tracker-app-config
+    behavior: merge
+    literals:
+      - CORS_ORIGIN=https://tasktracker-kz-prod.dso202.local:8443
+
+secretGenerator:
+  - name: tasktracker-tls
+    type: kubernetes.io/tls
+    files:
+      - tls.crt=tls/tls.crt
+      - tls.key=tls/tls.key
+
+patches:
+  # Strategic merge: Kubernetes-shaped fragments.
+  - path: patch-backend-resources.yaml
+  - path: patch-quota.yaml
+  # JSON 6902: exact paths. `~1` escapes the "/" inside the annotation key.
+  - target:
+      group: networking.k8s.io
+      version: v1
+      kind: Ingress
+      name: task-tracker
+    path: patch-ingress-hosts.yaml
+  - target:
+      group: networking.k8s.io
+      version: v1
+      kind: Ingress
+      name: task-tracker
+    patch: |-
+      - op: replace
+        path: /metadata/annotations/nginx.ingress.kubernetes.io~1proxy-body-size
+        value: "10m"
+  # volumeClaimTemplates has no merge key, so a strategic merge would replace
+  # the whole list. A path changes the one field that differs.
+  - target:
+      group: apps
+      version: v1
+      kind: StatefulSet
+      name: db
+    patch: |-
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+        value: 2Gi
