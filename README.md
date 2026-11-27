@@ -10,6 +10,12 @@ shared local `kind` cluster.
 | [assignment-1/](assignment-1/README.md) | Unit I: namespaces, ConfigMap/Secret, Deployments, PVC, Services, quotas, `kubectl` verification | `dso202-assignment-01` | [Assignment_guide.md](assignment-1/Assignment_guide.md) |
 | [assignment-2/](assignment-2/README.md) | Unit II: StatefulSets, Ingress, RBAC, a custom Operator | `dso202-assignment-02` | [Assignment2_guide.md](assignment-2/Assignment2_guide.md) |
 | [assignment-3/](assignment-3/README.md) | Package and configuration management: Assignment 2 delivered with Kustomize and Helm | `dso202-a3-*` (four) | [Assignment3_guide.md](assignment-3/Assignment3_guide.md) |
+| [assignment-4/](assignment-4/README.md) | Unit IV: GitOps delivery with Argo CD (app-of-apps, Sealed Secrets, releases, drift, rebuild) | `dso202-dev`, `dso202-staging` | **Separate repository: [Kinley-pal8/dso202-gitops](https://github.com/Kinley-pal8/dso202-gitops)** |
+
+**Assignment 4 is in its own repository, https://github.com/Kinley-pal8/dso202-gitops**,
+because the brief requires a dedicated public repository that Argo CD reads
+from. [assignment-4/README.md](assignment-4/README.md) links to it and to its
+submission SHA, tags, evidence and answers.
 
 Each assignment folder is self-contained (its own manifests, scripts,
 evidence) and can be applied independently; they never share a namespace, so
